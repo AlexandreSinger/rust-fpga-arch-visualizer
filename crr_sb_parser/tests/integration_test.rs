@@ -204,14 +204,13 @@ fn test_sb_autogen_w8_fw10_fi8_f04() -> Result<(), CRRSBParseError> {
         assert_eq!(chan_sink_node.fan_in, Some(30));
         assert_eq!(chan_sink_node.lane_num, 1);
     }
-    for i in 4..44 {
-        let ipin_sink_node = &res.sink_nodes[i];
+    for (pin, ipin_sink_node) in res.sink_nodes[4..44].iter().enumerate() {
         assert_eq!(ipin_sink_node.dir, CRRSwitchDir::IPIN);
         assert_eq!(ipin_sink_node.segment_type, "L4");
         assert_eq!(ipin_sink_node.fan_in, Some(8));
         // TODO: The name "lane_num" does not really make sense here.
-        assert_eq!(ipin_sink_node.lane_num, i - 4);
-        assert_eq!(ipin_sink_node.target_pin, Some(format!("clb.I[{}]", i - 4)));
+        assert_eq!(ipin_sink_node.lane_num, pin);
+        assert_eq!(ipin_sink_node.target_pin, Some(format!("clb.I[{}]", pin)));
     }
 
     // Check the source nodes.
@@ -226,15 +225,14 @@ fn test_sb_autogen_w8_fw10_fi8_f04() -> Result<(), CRRSBParseError> {
             CRRSwitchSourcePin::Tap { tap_num: i % 4 + 1 }
         );
     }
-    for i in 16..36 {
-        let opin_src_node = &res.source_nodes[i];
+    for (pin, opin_src_node) in res.source_nodes[16..36].iter().enumerate() {
         assert_eq!(opin_src_node.dir, CRRSwitchDir::OPIN);
         assert_eq!(opin_src_node.segment_type, "L4");
-        assert_eq!(opin_src_node.lane_num, 41 + i - 16);
+        assert_eq!(opin_src_node.lane_num, 41 + pin);
         assert_eq!(
             opin_src_node.source_pin,
             CRRSwitchSourcePin::Pin {
-                pin_name: format!("clb.O[{}]", i - 16)
+                pin_name: format!("clb.O[{}]", pin)
             }
         );
     }

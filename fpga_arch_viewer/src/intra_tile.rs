@@ -711,11 +711,7 @@ fn is_clock_port(port_ref: &str, current_pb: &PBType, children: &[PBType]) -> bo
     // Final fallback: if port name itself contains "clk" or "clock", treat as clock
     // This handles cases where the port might not be found in the PBType but the name suggests it's a clock
     let port_name_lower = port_name.to_lowercase();
-    if port_name_lower.contains("clk") || port_name_lower.contains("clock") {
-        return true;
-    }
-
-    false
+    port_name_lower.contains("clk") || port_name_lower.contains("clock")
 }
 
 /// Checks if a Complete interconnect is a clock interconnect by verifying

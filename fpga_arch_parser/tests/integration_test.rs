@@ -1154,3 +1154,19 @@ fn test_interconnect_port_ref_with_unmatched_bracket() {
         );
     }
 }
+
+#[test]
+fn test_duplicate_interconnect_name() {
+    let res = parse_k4_n4_90nm_with_replacement(
+        r#"<mux name="mux1" input="ff.Q lut4.out" output="ble4.out">"#,
+        r#"<mux name="direct2" input="ff.Q lut4.out" output="ble4.out">"#,
+    );
+
+    // The error should point at the start tag of the duplicate (line 167, zero-based row 166),
+    // not at its end tag.
+    assert!(matches!(
+        res,
+        Err(FPGAArchParseError::InvalidTag(msg, position))
+            if msg == "Found an interconnect with a duplicate name: direct2" && position.row == 166
+    ));
+}

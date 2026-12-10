@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::BufRead;
 
 use xml::attribute::OwnedAttribute;
@@ -316,6 +317,7 @@ fn parse_interconnects<R: BufRead>(
     }
 
     let mut interconnects: Vec<Interconnect> = Vec::new();
+    let mut known_names: HashSet<String> = HashSet::new();
     loop {
         match parser.next() {
             Ok(XmlEvent::StartElement {
@@ -323,7 +325,18 @@ fn parse_interconnects<R: BufRead>(
             }) => {
                 match name.to_string().as_str() {
                     "direct" | "mux" | "complete" => {
-                        interconnects.push(parse_interconnect(&name, &attributes, parser)?);
+                        let start_position = parser.position();
+                        let interconnect = parse_interconnect(&name, &attributes, parser)?;
+                        if !known_names.insert(interconnect.name.clone()) {
+                            return Err(FPGAArchParseError::InvalidTag(
+                                format!(
+                                    "Found an interconnect with a duplicate name: {}",
+                                    interconnect.name
+                                ),
+                                start_position,
+                            ));
+                        }
+                        interconnects.push(interconnect);
                     }
                     _ => {
                         return Err(FPGAArchParseError::InvalidTag(

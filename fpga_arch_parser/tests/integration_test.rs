@@ -1,8 +1,8 @@
 use std::path::{PathBuf, absolute};
 
 use fpga_arch_parser::{
-    ChanWDist, CustomSwitchBlockLocation, CustomSwitchBlockType, FPGAArchParseError, GridLocation,
-    Layout, PBTypeClass, Port, SBType, SegmentType, SubTileIOFC, SubTilePinLocations,
+    ChanWDist, CustomSwitchBlockLocation, CustomSwitchBlockType, FPGAArch, FPGAArchParseError,
+    GridLocation, Layout, PBTypeClass, Port, SBType, SegmentType, SubTileIOFC, SubTilePinLocations,
     SwitchBlockLocationType, SwitchBlockLocationsPattern, SwitchBufSize, SwitchType,
     TileSitePinMapping,
 };
@@ -1085,4 +1085,53 @@ fn embedded_star_noc_topology() -> Result<(), FPGAArchParseError> {
     assert_eq!(center.connections, vec![1, 2, 3, 4, 5, 6, 7, 8]);
 
     Ok(())
+}
+
+// Parses k4_N4_90nm.xml after replacing the one occurrence of `from` with `to`.
+fn parse_k4_n4_90nm_with_replacement(from: &str, to: &str) -> Result<FPGAArch, FPGAArchParseError> {
+    let arch = std::fs::read_to_string("tests/k4_N4_90nm.xml").expect("Failed to read arch file");
+    assert_eq!(arch.matches(from).count(), 1);
+    fpga_arch_parser::parse_from_bytes(arch.replace(from, to).as_bytes())
+}
+
+#[test]
+fn test_invalid_interconnect_delay_in_port() {
+    let res = parse_k4_n4_90nm_with_replacement(
+        r#"in_port="fle[3:0].out" out_port="fle[3:0].in""#,
+        r#"in_port="clb.O" out_port="fle[3:0].in""#,
+    );
+
+    assert!(matches!(
+        res,
+        Err(FPGAArchParseError::PinParsingError(msg))
+            if msg.contains("Delay in_port 'clb.O' of interconnect 'crossbar'")
+    ));
+}
+
+#[test]
+fn test_invalid_interconnect_delay_out_port() {
+    let res = parse_k4_n4_90nm_with_replacement(
+        r#"in_port="fle[3:0].out" out_port="fle[3:0].in""#,
+        r#"in_port="fle[3:0].out" out_port="clb.O""#,
+    );
+
+    assert!(matches!(
+        res,
+        Err(FPGAArchParseError::PinParsingError(msg))
+            if msg.contains("Delay out_port 'clb.O' of interconnect 'crossbar'")
+    ));
+}
+
+#[test]
+fn test_invalid_interconnect_delay_matrix_port() {
+    let res = parse_k4_n4_90nm_with_replacement(
+        r#"<delay_constant max="5.428000e-11" in_port="fle[3:0].out" out_port="fle[3:0].in"/>"#,
+        r#"<delay_matrix type="max" in_port="clb.O" out_port="fle[3:0].in">5.428000e-11</delay_matrix>"#,
+    );
+
+    assert!(matches!(
+        res,
+        Err(FPGAArchParseError::PinParsingError(msg))
+            if msg.contains("Delay in_port 'clb.O' of interconnect 'crossbar'")
+    ));
 }

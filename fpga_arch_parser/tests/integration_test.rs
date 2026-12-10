@@ -1135,3 +1135,22 @@ fn test_invalid_interconnect_delay_matrix_port() {
             if msg.contains("Delay in_port 'clb.O' of interconnect 'crossbar'")
     ));
 }
+
+#[test]
+fn test_interconnect_port_ref_with_unmatched_bracket() {
+    for bad_input in ["fle][0].out", "fle[3:0].out]"] {
+        let res = parse_k4_n4_90nm_with_replacement(
+            r#"input="fle[3:0].out" output="clb.O""#,
+            &format!(r#"input="{bad_input}" output="clb.O""#),
+        );
+
+        assert!(
+            matches!(
+                res,
+                Err(FPGAArchParseError::PinParsingError(ref msg))
+                    if msg.starts_with("Unmatched ']' in ")
+            ),
+            "Expected an unmatched bracket error for input '{bad_input}'"
+        );
+    }
+}

@@ -253,11 +253,18 @@ type NameWithRange<'a> = (&'a str, Option<(usize, usize)>);
 // Parses "name", "name[idx]", or "name[high:low]" into (name, range).
 // The range preserves order: (3, 1) means high-to-low, (1, 3) means low-to-high.
 fn parse_name_with_range(s: &str) -> Result<NameWithRange<'_>, FPGAArchParseError> {
-    match s.find('[') {
+    let open = s.find('[');
+    if s[..open.unwrap_or(s.len())].contains(']') {
+        return Err(FPGAArchParseError::PinParsingError(format!(
+            "Unmatched ']' in '{}': expected 'name', 'name[idx]' or 'name[high:low]'",
+            s
+        )));
+    }
+    match open {
         None => Ok((s, None)),
         Some(open) => {
             let name = &s[..open];
-            let close = s.find(']').unwrap_or(s.len());
+            let close = s[open..].find(']').map_or(s.len(), |i| open + i);
             let inner = &s[open + 1..close];
             let range = if let Some(colon) = inner.find(':') {
                 let a: usize = inner[..colon].trim().parse().map_err(|_| {

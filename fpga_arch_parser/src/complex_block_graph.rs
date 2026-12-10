@@ -1,7 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::{Index, IndexMut};
 
-use crate::{FPGAArchParseError, Interconnect, InterconnectType, PBType, PBTypeClass, Port};
+use crate::{
+    DelayInfo, FPGAArchParseError, Interconnect, InterconnectType, PBType, PBTypeClass, Port,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ComplexBlockNodeId(usize);
@@ -452,6 +454,60 @@ fn build_interconnect_node_and_nets(
             nodes,
             ports,
         )?);
+    }
+
+    // A delay's in_port must name only pins among this interconnect's inputs, and its out_port
+    // only pins among its outputs.
+    let input_pin_set: HashSet<ComplexBlockPinId> =
+        input_pin_groups.iter().flatten().copied().collect();
+    let output_pin_set: HashSet<ComplexBlockPinId> = output_pins.iter().copied().collect();
+    for delay in &interconnect.delays {
+        let (in_port, out_port) = match delay {
+            DelayInfo::Constant {
+                in_port, out_port, ..
+            } => (in_port, out_port),
+            DelayInfo::Matrix {
+                in_port, out_port, ..
+            } => (in_port, out_port),
+        };
+        for (attr_name, port_refs, side_name, allowed_pins, allowed_refs) in [
+            (
+                "in_port",
+                in_port,
+                "inputs",
+                &input_pin_set,
+                &interconnect.input,
+            ),
+            (
+                "out_port",
+                out_port,
+                "outputs",
+                &output_pin_set,
+                &interconnect.output,
+            ),
+        ] {
+            for token in port_refs.split_whitespace() {
+                let delay_pins = resolve_pins_for_ref(
+                    token,
+                    parent_pb_name,
+                    parent_node_id,
+                    children_by_name,
+                    nodes,
+                    ports,
+                )?;
+                if !delay_pins.iter().all(|pin| allowed_pins.contains(pin)) {
+                    return Err(FPGAArchParseError::PinParsingError(format!(
+                        "Delay {} '{}' of interconnect '{}' in pb_type '{}' must only refer to the interconnect's {} '{}'",
+                        attr_name,
+                        token,
+                        interconnect.name,
+                        parent_pb_name,
+                        side_name,
+                        allowed_refs
+                    )));
+                }
+            }
+        }
     }
 
     // Create the interconnect node.
